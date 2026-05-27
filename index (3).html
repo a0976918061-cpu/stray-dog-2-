@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>臺灣遊蕩犬分析 - 陳陳妤</title>
+    
+    <!-- 引入 Leaflet 地圖樣式與腳本 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root { --primary: #d35400; --bg: #f4f7f6; }
+        body { font-family: 'Noto Sans TC', sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #333; }
+        .wrapper { max-width: 1000px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        h1 { color: var(--primary); margin: 0; }
+        .author { color: #666; font-weight: bold; }
+        .preface { background: #fff9f4; border-left: 6px solid var(--primary); padding: 20px; margin: 20px 0; border-radius: 4px; line-height: 1.8; }
+        
+        /* 地圖容器樣式：包含海域感 */
+        #map { height: 500px; width: 100%; border-radius: 10px; border: 1px solid #ddd; margin-top: 20px; }
+        .analysis-box { background: #f9f9f9; padding: 20px; border-radius: 10px; margin: 20px 0; border-top: 3px solid var(--primary); font-size: 0.95rem; }
+        canvas { margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <header>
+        <h1>臺灣遊蕩犬分析</h1>
+        <p class="author">作者：陳陳妤</p>
+    </header>
+
+    <div class="preface">
+        本網頁致力於透過地理數據視覺化，呈現 113 年臺灣各縣市遊蕩犬的分佈實況。我們深信「尊重生命、保護動物」不應僅是口號，而需建立在科學數據的理解之上。透過分析遊蕩犬在各地的密度，能協助政府與民間組織精準投放絕育資源，並喚起社會對動物福祉與人犬和諧共處的關注。本網頁數據引用自農業部「動物保護資訊網」113 年最新調查報告 [1], [2]，期望透過透明的資訊呈現，讓守護生命成為全民生活的一部分。
+    </div>
+
+    <h2 style="color:var(--primary);">全臺遊蕩犬地理分佈圖 (含海域與離島)</h2>
+    <div id="map"></div>
+    <div class="analysis-box">
+        <strong>關鍵數字分析：</strong><br>
+        113 年全臺遊蕩犬估計數為 **141,584 隻** [1]。地圖上的熱點顯示，**臺南市** (19,990 隻) 與 **嘉義縣** (16,944 隻) 是數量最多的區域 [1]。透過地理分布可發現，中南部農業區與山海交界處的流浪犬族群規模顯著較大，這與當地的土地利用型態及早期棄養問題息息相關，需加強區域性的源頭管理策略政策。
+    </div>
+
+    <h2 style="color:var(--primary);">每百人遊蕩犬數排行 (密度分析)</h2>
+    <canvas id="densityChart"></canvas>
+    <div class="analysis-box">
+        <strong>關鍵數字分析：</strong><br>
+        若以人口比例衡量，**臺東縣** 以每百人 4.04 隻遊蕩犬位居全臺密度之冠，其次為 **嘉義縣** 的 3.50 隻 [1]。相對於 **臺北市** 的 0.08 隻，低密度人口地區每位公民所面對的遊蕩犬管理壓力高出數十倍 [1]。這反映出資源分配不能僅看總數，更需考量各縣市的密度差異與生態負荷量。
+    </div>
+</div>
+
+<script>
+    // 來源資料 [1]
+    const locations = [
+        { city: "臺南市", lat: 23.1, lng: 120.3, count: 19990, rate: 1.07 },
+        { city: "嘉義縣", lat: 23.4, lng: 120.5, count: 16944, rate: 3.50 },
+        { city: "高雄市", lat: 22.7, lng: 120.4, count: 10200, rate: 0.37 },
+        { city: "屏東縣", lat: 22.5, lng: 120.5, count: 10024, rate: 1.26 },
+        { city: "新北市", lat: 24.9, lng: 121.5, count: 9982, rate: 0.25 },
+        { city: "南投縣", lat: 23.9, lng: 120.9, count: 9644, rate: 2.02 },
+        { city: "臺東縣", lat: 22.9, lng: 121.0, count: 8551, rate: 4.04 },
+        { city: "臺中市", lat: 24.2, lng: 120.7, count: 8542, rate: 0.30 },
+        { city: "花蓮縣", lat: 23.8, lng: 121.4, count: 6983, rate: 2.20 },
+        { city: "桃園市", lat: 24.9, lng: 121.2, count: 7893, rate: 0.34 },
+        { city: "臺北市", lat: 25.0, lng: 121.5, count: 1908, rate: 0.08 },
+        { city: "澎湖縣", lat: 23.5, lng: 119.6, count: 520, rate: 0.48 },
+        { city: "金門縣", lat: 24.4, lng: 118.3, count: 167, rate: 0.12 },
+        { city: "連江縣", lat: 26.1, lng: 119.9, count: 26, rate: 0.19 }
+    ];
+
+    // 初始化地圖：中心設在台灣，可以看到海域
+    const map = L.map('map').setView([23.7, 121.0], 7);
+
+    // 使用 OpenStreetMap 的底圖 (包含海域與地形)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    // 根據數據畫圓標記 (熱力感)
+    locations.forEach(loc => {
+        const radius = Math.sqrt(loc.count) * 150; // 根據數量決定圓圈大小
+        const color = loc.count > 15000 ? '#8e0000' : loc.count > 8000 ? '#d35400' : '#f39c12';
+        
+        const circle = L.circle([loc.lat, loc.lng], {
+            color: color,
+            fillColor: color,
+            fillOpacity: 0.6,
+            radius: radius
+        }).addTo(map);
+
+        circle.bindPopup(`<b>${loc.city}</b><br>遊蕩犬估計：${loc.count.toLocaleString()} 隻<br>密度：每百人 ${loc.rate} 隻`);
+    });
+
+    // 橫條圖 (依 rate 排序)
+    const sortedData = [...locations].sort((a, b) => b.rate - a.rate);
+    const ctx = document.getElementById('densityChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: sortedData.map(d => d.city),
+            datasets: [{
+                label: '每百人遊蕩犬數',
+                data: sortedData.map(d => d.rate),
+                backgroundColor: 'rgba(211, 84, 0, 0.7)',
+                borderRadius: 5
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true
+        }
+    });
+
+    // GSAP 動畫
+    gsap.from(".wrapper", { opacity: 0, y: 50, duration: 1 });
+</script>
+
+</body>
+</html>
